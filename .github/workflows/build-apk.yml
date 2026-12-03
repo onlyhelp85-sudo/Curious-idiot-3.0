@@ -1,68 +1,45 @@
-name: Build Android APK
+name: Build APK
 
 on:
   push:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Extract zip if present
-        shell: bash
-        run: |
-          if [ ! -f "gradlew" ] && [ ! -d "app" ]; then
-            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
-            if [ -n "$ZIP_FILE" ]; then
-              echo "Extracting $ZIP_FILE..."
-              unzip -o "$ZIP_FILE" -d extracted_repo
-              if [ -d "extracted_repo/app" ]; then
-                cp -rn extracted_repo/* .
-              else
-                INNER_DIR=$(find extracted_repo -mindepth 1 -maxdepth 1 -type d | head -n 1)
-                if [ -n "$INNER_DIR" ]; then
-                  cp -rn "$INNER_DIR"/* .
-                fi
-              fi
-            else
-              echo "No gradlew, app folder, or zip file found in repository root."
-              exit 1
-            fi
-          fi
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-version: "v1"
+          gradle-version: '8.9'
 
-      - name: Ensure Gradle Wrapper exists and is executable
-        shell: bash
-        run: |
-          if [ ! -f "gradlew" ]; then
-            gradle wrapper --gradle-version 8.7 --distribution-type bin
-          fi
-          chmod +x gradlew
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk CuriousIdiot.apk
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ToneControl-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: CuriousIdiot-apk
+          path: CuriousIdiot.apk
+
+      - name: Publish APK to Releases (direct download link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-build-${{ github.run_number }}
+          name: Curious Idiot APK (build ${{ github.run_number }})
+          body: Download CuriousIdiot.apk below and install it on your phone.
+          files: CuriousIdiot.apk
           
