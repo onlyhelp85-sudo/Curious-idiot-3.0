@@ -22,6 +22,15 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      # If the project was uploaded as a .zip, unzip it automatically
+      - name: Unzip uploaded project zip
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            echo "Unzipping $z"
+            unzip -o -q "$z" -d unzipped
+          done
+
       # Finds the project folder automatically (even if files were uploaded inside a subfolder)
       - name: Find project folder
         id: proj
